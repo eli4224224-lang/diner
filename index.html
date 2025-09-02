@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>What's for Diner?</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- PWA (optional but nice to have) -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="What's for Diner?" />
+
+  <style>
+    :root{
+      --bg1:#ffecd2; --bg2:#fcb69f;
+      --card:#ffffff; --text:#2c3e50; --muted:#666;
+      --accent:#e67e22; --ok:#27ae60; --danger:#e74c3c;
+      --line:#fcb69f;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;}
+    body{
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 100%);
+      margin:0;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    header{
+      width:100%;
+      padding:20px 16px 8px;
+      text-align:center;
+    }
+    header h1{
+      margin:8px 0 0;
+      font-size:2rem;
+      text-shadow:1px 1px 3px rgba(0,0,0,0.12);
+    }
+
+    .container{
+      width:95%;
+      max-width:560px;
+      margin:0 auto 28px;
+    }
+
+    .section{
+      background:var(--card);
+      border-radius:16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      padding:18px;
+      margin:14px 0;
+    }
+    .section h2{
+      margin:0 0 8px;
+      font-size:1.1rem;
+      border-bottom:2px solid var(--line);
+      padding-bottom:6px;
+      color:#444;
+    }
+
+    .row{
+      display:flex;
+      gap:10px;
+      margin-top:10px;
+    }
+    @media (max-width:640px){
+      .row{flex-direction:column;}
+    }
+
+    input[type="text"]{
+      flex:1;
+      padding:14px;
+      border:1px solid #ddd;
+      border-radius:10px;
+      font-size:16px;
+      outline:none;
+    }
+    input[type="text"]:focus{
+      border-color:#bbb;
+      box-shadow:0 0 0 3px rgba(0,0,0,0.06) inset;
+    }
+
+    button{
+      padding:14px 16px;
+      border:none;
+      border-radius:10px;
+      font-size:16px;
+      font-weight:600;
+      cursor:pointer;
+      transition:.15s transform ease, .15s opacity ease;
+      width:100%;
+    }
+    button:active{ transform: translateY(1px) scale(0.99); }
+
+    .btn-add{ background:var(--ok); color:#fff; }
+    .btn-pick{ background:var(--accent); color:#fff; }
+    .btn-remove{
+      background:var(--danger); color:#fff;
+      padding:8px 12px; font-size:14px; width:auto;
+    }
+
+    ul{ list-style:none; padding:0; margin:12px 0 0; }
+    li{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+      background:#f7f7f7;
+      border-radius:12px;
+      padding:12px 14px;
+      margin:8px 0;
+      box-shadow:0 2px 6px rgba(0,0,0,0.07);
+    }
+    .item-name{
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      font-size:16px;
+    }
+
+    .hint{
+      color:var(--muted);
+      font-size:0.9rem;
+      margin-top:6px;
+    }
+
+    .suggestion-wrap{
+      text-align:center;
+    }
+    #suggestion{
+      margin-top:14px;
+      font-size:1.6rem;
+      font-weight:800;
+    }
+
+    /* fun flash when picking */
+    .flash{
+      animation: flash 500ms ease-out;
+    }
+    @keyframes flash{
+      0%{ transform:scale(0.98); opacity:0.4; }
+      60%{ transform:scale(1.03); opacity:1; }
+      100%{ transform:scale(1); }
+    }
+
+    footer{
+      text-align:center;
+      color:#333;
+      font-size:0.9rem;
+      padding:10px 0 18px;
+      opacity:.7;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>What's for Diner?</h1>
+  </header>
+
+  <main class="container">
+    <section class="section" aria-labelledby="foods-title">
+      <h2 id="foods-title">Add Favorite Foods</h2>
+      <div class="row">
+        <input id="foodInput" type="text" inputmode="text" placeholder="e.g., Tacos, Spaghetti, Stir-fry" aria-label="Favorite food name" />
+        <button class="btn-add" id="addFoodBtn" aria-label="Add food">Add Food</button>
+      </div>
+      <p class="hint">Tip: Press Enter to add. Duplicates are ignored.</p>
+      <ul id="foodList" aria-live="polite"></ul>
+    </section>
+
+    <section class="section" aria-labelledby="recent-title">
+      <h2 id="recent-title">Meals from the Last 7 Days</h2>
+      <div class="row">
+        <input id="recentInput" type="text" inputmode="text" placeholder="Add a meal you ate recently" aria-label="Recent meal name" />
+        <button class="btn-add" id="addRecentBtn" aria-label="Add recent meal">Add Meal</button>
+      </div>
+      <p class="hint">Keeps only the last 7 entries. These are excluded from suggestions.</p>
+      <ul id="recentList" aria-live="polite"></ul>
+    </section>
+
+    <section class="section suggestion-wrap" aria-labelledby="suggestion-title">
+      <h2 id="suggestion-title">Suggestion</h2>
+      <button class="btn-pick" id="pickBtn" aria-label="Pick tonight's dinner">Pick Tonight’s Dinner</button>
+      <div id="suggestion" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer>Made with ♥ to end the “what’s for dinner?” debate.</footer>
+
+  <script>
+    // --- State ---
+    let foods = [];
+    let recentMeals = [];
+
+    // --- Helpers ---
+    const $ = (id) => document.getElementById(id);
+    const save = () => {
+      localStorage.setItem("foods", JSON.stringify(foods));
+      localStorage.setItem("recentMeals", JSON.stringify(recentMeals));
+    };
+    const normalize = (s) => s.trim();
+
+    function dedupePush(list, item){
+      const val = normalize(item);
+      if(!val) return false;
+      // case-insensitive dedupe
+      const exists = list.some(x => x.toLowerCase() === val.toLowerCase());
+      if(!exists){
+        list.push(val);
+        return true;
+      }
+      return false;
+    }
+
+    // --- Renderers ---
+    function renderFoods(){
+      const ul = $("foodList");
+      ul.innerHTML = "";
+      foods.forEach((food, idx) => {
+        const li = document.createElement("li");
+        const name = document.createElement("span");
+        name.className = "item-name";
+        name.textContent = food;
+
+        const btn = document.createElement("button");
+        btn.className = "btn-remove";
+        btn.textContent = "Remove";
+        btn.setAttribute("aria-label", `Remove ${food}`);
+        btn.onclick = () => {
+          foods.splice(idx, 1);
+          renderFoods();
+          save();
+        };
+
+        li.appendChild(name);
+        li.appendChild(btn);
+        ul.appendChild(li);
+      });
+    }
+
+    function renderRecent(){
+      const ul = $("recentList");
+      ul.innerHTML = "";
+      recentMeals.forEach((meal, idx) => {
+        const li = document.createElement("li");
+        const name = document.createElement("span");
+        name.className = "item-name";
+        name.textContent = meal;
+
+        const btn = document.createElement("button");
+        btn.className = "btn-remove";
+        btn.textContent = "Remove";
+        btn.setAttribute("aria-label", `Remove ${meal}`);
+        btn.onclick = () => {
+          recentMeals.splice(idx, 1);
+          renderRecent();
+          save();
+        };
+
+        li.appendChild(name);
+        li.appendChild(btn);
+        ul.appendChild(li);
+      });
+    }
+
+    // --- Actions ---
+    function addFood(){
+      const input = $("foodInput");
+      if(dedupePush(foods, input.value)){
+        renderFoods(); save();
+      }
+      input.value = "";
+      input.focus();
+    }
+
+    function addRecent(){
+      const input = $("recentInput");
+      if(dedupePush(recentMeals, input.value)){
+        // keep only last 7 (most recent at the end)
+        if(recentMeals.length > 7) recentMeals.splice(0, recentMeals.length - 7);
+        renderRecent(); save();
+      }
+      input.value = "";
+      input.focus();
+    }
+
+    function pickDinner(){
+      const recentLower = new Set(recentMeals.map(x => x.toLowerCase()));
+      const eligible = foods.filter(f => !recentLower.has(f.toLowerCase()));
+
+      const out = $("suggestion");
+      out.classList.remove("flash");
+
+      if(eligible.length === 0){
+        out.textContent = "No foods available (everything was eaten recently)!";
+        return;
+      }
+      const choice = eligible[Math.floor(Math.random() * eligible.length)];
+      out.textContent = choice;
+
+      // lil' flash
+      void out.offsetWidth; // reflow to restart animation
+      out.classList.add("flash");
+    }
+
+    // --- Events ---
+    window.addEventListener("load", () => {
+      try{
+        foods = JSON.parse(localStorage.getItem("foods") || "[]");
+        recentMeals = JSON.parse(localStorage.getItem("recentMeals") || "[]");
+      }catch{ foods = []; recentMeals = []; }
+
+      renderFoods();
+      renderRecent();
+
+      $("addFoodBtn").addEventListener("click", addFood);
+      $("addRecentBtn").addEventListener("click", addRecent);
+      $("pickBtn").addEventListener("click", pickDinner);
+
+      $("foodInput").addEventListener("keydown", (e) => {
+        if(e.key === "Enter") addFood();
+      });
+      $("recentInput").addEventListener("keydown", (e) => {
+        if(e.key === "Enter") addRecent();
+      });
+
+      // Optional: register service worker if you add service-worker.js
+      if("serviceWorker" in navigator){
+        navigator.serviceWorker.register("service-worker.js").catch(()=>{});
+      }
+    });
+  </script>
+</body>
+</html>
